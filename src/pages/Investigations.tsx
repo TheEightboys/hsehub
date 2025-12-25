@@ -148,10 +148,7 @@ export default function Investigations() {
     recommendations: "",
   });
 
-  // Bulk delete states
-  const [selectedInvestigations, setSelectedInvestigations] = useState<Set<string>>(new Set());
-  const [selectedCheckups, setSelectedCheckups] = useState<Set<string>>(new Set());
-  const [isDeleting, setIsDeleting] = useState(false);
+
 
   useEffect(() => {
     if (!loading && !user) {
@@ -540,128 +537,7 @@ export default function Investigations() {
     setEditingInvestigation(null);
   };
 
-  // Bulk delete handlers
-  const handleSelectAll = () => {
-    const allIds = groupedByEmployee.flatMap(item => 
-      item.investigations.map(inv => inv.id)
-    );
-    if (selectedInvestigations.size === allIds.length) {
-      setSelectedInvestigations(new Set());
-    } else {
-      setSelectedInvestigations(new Set(allIds));
-    }
-  };
 
-  const handleSelectInvestigation = (investigationId: string) => {
-    const newSelected = new Set(selectedInvestigations);
-    if (newSelected.has(investigationId)) {
-      newSelected.delete(investigationId);
-    } else {
-      newSelected.add(investigationId);
-    }
-    setSelectedInvestigations(newSelected);
-  };
-
-  const handleBulkDelete = async () => {
-    if (selectedInvestigations.size === 0) return;
-
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${selectedInvestigations.size} investigation(s)? This action cannot be undone.`
-    );
-
-    if (!confirmed) return;
-
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase
-        .from("investigations")
-        .delete()
-        .in("id", Array.from(selectedInvestigations));
-
-      if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: `Successfully deleted ${selectedInvestigations.size} investigation(s)`,
-      });
-      setSelectedInvestigations(new Set());
-      fetchInvestigations();
-    } catch (error: any) {
-      console.error("Error deleting investigations:", error);
-      
-      // Show detailed error message
-      const errorMessage = error?.message || error?.details || error?.hint || "Failed to delete investigations";
-      const errorDetails = error?.code ? ` (Error code: ${error.code})` : "";
-      
-      toast({
-        title: "Error",
-        description: `${errorMessage}${errorDetails}`,
-        variant: "destructive",
-      });
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  // Bulk delete handlers for checkups
-  const handleSelectAllCheckups = () => {
-    const allIds = healthCheckups.map(c => c.id);
-    if (selectedCheckups.size === allIds.length) {
-      setSelectedCheckups(new Set());
-    } else {
-      setSelectedCheckups(new Set(allIds));
-    }
-  };
-
-  const handleSelectCheckup = (checkupId: string) => {
-    const newSelected = new Set(selectedCheckups);
-    if (newSelected.has(checkupId)) {
-      newSelected.delete(checkupId);
-    } else {
-      newSelected.add(checkupId);
-    }
-    setSelectedCheckups(newSelected);
-  };
-
-  const handleBulkDeleteCheckups = async () => {
-    if (selectedCheckups.size === 0) return;
-
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${selectedCheckups.size} checkup(s)? This action cannot be undone.`
-    );
-
-    if (!confirmed) return;
-
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase
-        .from("health_checkups")
-        .delete()
-        .in("id", Array.from(selectedCheckups));
-
-      if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: `Successfully deleted ${selectedCheckups.size} checkup(s)`,
-      });
-      setSelectedCheckups(new Set());
-      fetchHealthCheckups();
-    } catch (error: any) {
-      console.error("Error deleting checkups:", error);
-      
-      const errorMessage = error?.message || error?.details || error?.hint || "Failed to delete checkups";
-      const errorDetails = error?.code ? ` (Error code: ${error.code})` : "";
-      
-      toast({
-        title: "Error",
-        description: `${errorMessage}${errorDetails}`,
-        variant: "destructive",
-      });
-    } finally {
-      setIsDeleting(false);
-    }
-  };
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { className: string; labelKey: string }> = {
@@ -841,21 +717,6 @@ export default function Investigations() {
               </CardDescription>
             </div>
             <div className="flex gap-2">
-              {(selectedInvestigations.size > 0 || selectedCheckups.size > 0) && (
-                <Button
-                  variant="destructive"
-                  onClick={viewMode === "checkup" ? handleBulkDeleteCheckups : handleBulkDelete}
-                  disabled={isDeleting}
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  {isDeleting 
-                    ? 'Deleting...' 
-                    : viewMode === "checkup" 
-                      ? `Delete (${selectedCheckups.size})`
-                      : `Delete (${selectedInvestigations.size})`
-                  }
-                </Button>
-              )}
               <Button variant="outline" onClick={exportToPDF}>
                 <FileDown className="w-4 h-4 mr-2" />
                 {t("investigations.exportPDF")}
@@ -1195,14 +1056,7 @@ export default function Investigations() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 cursor-pointer"
-                        checked={groupedByEmployee.length > 0 && selectedInvestigations.size === groupedByEmployee.flatMap(item => item.investigations).length}
-                        onChange={handleSelectAll}
-                      />
-                    </TableHead>
+
                     <TableHead>{t("common.lastName")}</TableHead>
                     <TableHead>{t("common.firstName")}</TableHead>
                     <TableHead>{t("common.department")}</TableHead>
@@ -1216,7 +1070,7 @@ export default function Investigations() {
                   {groupedByEmployee.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={6}
+                        colSpan={5}
                         className="text-center py-8 text-muted-foreground"
                       >
                         {t("investigations.noInvestigations")}
@@ -1255,19 +1109,7 @@ export default function Investigations() {
 
                         return (
                           <TableRow key={item.employee.id}>
-                            <TableCell>
-                              <div className="flex flex-col gap-1">
-                                {item.investigations.map((inv) => (
-                                  <input
-                                    key={inv.id}
-                                    type="checkbox"
-                                    className="w-4 h-4 cursor-pointer"
-                                    checked={selectedInvestigations.has(inv.id)}
-                                    onChange={() => handleSelectInvestigation(inv.id)}
-                                  />
-                                ))}
-                              </div>
-                            </TableCell>
+
                             <TableCell className="font-medium">
                               {lastName}
                             </TableCell>
@@ -1311,21 +1153,7 @@ export default function Investigations() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 cursor-pointer"
-                        checked={filteredInvestigations.length > 0 && selectedInvestigations.size === filteredInvestigations.length}
-                        onChange={() => {
-                          const allIds = filteredInvestigations.map(inv => inv.id);
-                          if (selectedInvestigations.size === allIds.length) {
-                            setSelectedInvestigations(new Set());
-                          } else {
-                            setSelectedInvestigations(new Set(allIds));
-                          }
-                        }}
-                      />
-                    </TableHead>
+
                     <TableHead>{t("common.employee")}</TableHead>
                     <TableHead>{t("investigations.gCode")}</TableHead>
                     <TableHead>{t("dueDate")}</TableHead>
@@ -1341,7 +1169,7 @@ export default function Investigations() {
                   {filteredInvestigations.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={8}
+                        colSpan={7}
                         className="text-center py-8 text-muted-foreground"
                       >
                         {t("investigations.noInvestigations")}
@@ -1350,14 +1178,7 @@ export default function Investigations() {
                   ) : (
                     filteredInvestigations.map((investigation) => (
                       <TableRow key={investigation.id}>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            className="w-4 h-4 cursor-pointer"
-                            checked={selectedInvestigations.has(investigation.id)}
-                            onChange={() => handleSelectInvestigation(investigation.id)}
-                          />
-                        </TableCell>
+
                         <TableCell className="font-medium">
                           {investigation.assigned_to?.full_name || "—"}
                         </TableCell>
@@ -1406,14 +1227,7 @@ export default function Investigations() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 cursor-pointer"
-                        checked={healthCheckups.length > 0 && selectedCheckups.size === healthCheckups.length}
-                        onChange={handleSelectAllCheckups}
-                      />
-                    </TableHead>
+
                     <TableHead>{t("common.employee")}</TableHead>
                     <TableHead>Employee Number</TableHead>
                     <TableHead>Investigation Name</TableHead>
@@ -1430,7 +1244,7 @@ export default function Investigations() {
                   {healthCheckups.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={9}
+                        colSpan={8}
                         className="text-center py-8 text-muted-foreground"
                       >
                         No health checkups found
@@ -1494,14 +1308,7 @@ export default function Investigations() {
 
                         return (
                           <TableRow key={checkup.id}>
-                            <TableCell>
-                              <input
-                                type="checkbox"
-                                className="w-4 h-4 cursor-pointer"
-                                checked={selectedCheckups.has(checkup.id)}
-                                onChange={() => handleSelectCheckup(checkup.id)}
-                              />
-                            </TableCell>
+
                             <TableCell className="font-medium">
                               {checkup.employee?.full_name || "—"}
                             </TableCell>
